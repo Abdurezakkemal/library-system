@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List
 import uvicorn
 
@@ -21,37 +22,34 @@ def on_startup():
     create_tables()
 
 
-@app.get("/borrowings", response_model=List[BorrowingSchema])
+@app.get("/health")
+def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "borrowing-service"}
+
+
+@app.get("/", response_model=List[BorrowingSchema])
 def get_borrowings(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """Get all borrowing records with pagination"""
     borrowings = db.query(Borrowing).offset(skip).limit(limit).all()
     return borrowings
 
 
-@app.get("/borrowings/{borrowing_id}", response_model=BorrowingSchema)
-def get_borrowing(borrowing_id: int, db: Session = Depends(get_db)):
-    """Get a specific borrowing record by ID"""
-    borrowing = db.query(Borrowing).filter(Borrowing.id == borrowing_id).first()
-    if not borrowing:
-        raise HTTPException(status_code=404, detail="Borrowing record not found")
-    return borrowing
-
-
-@app.get("/borrowings/user/{user_id}", response_model=List[BorrowingSchema])
+@app.get("/user/{user_id}", response_model=List[BorrowingSchema])
 def get_user_borrowings(user_id: int, db: Session = Depends(get_db)):
     """Get all borrowing records for a specific user"""
     borrowings = db.query(Borrowing).filter(Borrowing.user_id == user_id).all()
     return borrowings
 
 
-@app.get("/borrowings/book/{book_id}", response_model=List[BorrowingSchema])
+@app.get("/book/{book_id}", response_model=List[BorrowingSchema])
 def get_book_borrowings(book_id: int, db: Session = Depends(get_db)):
     """Get all borrowing records for a specific book"""
     borrowings = db.query(Borrowing).filter(Borrowing.book_id == book_id).all()
     return borrowings
 
 
-@app.get("/borrowings/active/user/{user_id}", response_model=List[BorrowingSchema])
+@app.get("/active/user/{user_id}", response_model=List[BorrowingSchema])
 def get_active_user_borrowings(user_id: int, db: Session = Depends(get_db)):
     """Get active borrowing records for a specific user"""
     borrowings = db.query(Borrowing).filter(
@@ -59,6 +57,15 @@ def get_active_user_borrowings(user_id: int, db: Session = Depends(get_db)):
         Borrowing.is_active == True
     ).all()
     return borrowings
+
+
+@app.get("/{borrowing_id}", response_model=BorrowingSchema)
+def get_borrowing(borrowing_id: int, db: Session = Depends(get_db)):
+    """Get a specific borrowing record by ID"""
+    borrowing = db.query(Borrowing).filter(Borrowing.id == borrowing_id).first()
+    if not borrowing:
+        raise HTTPException(status_code=404, detail="Borrowing record not found")
+    return borrowing
 
 
 @app.post("/borrow", response_model=BorrowingSchema)
@@ -112,6 +119,8 @@ async def borrow_book(request: BorrowRequest, db: Session = Depends(get_db)):
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Borrowing failed: {str(e)}")
@@ -137,7 +146,7 @@ def return_book(borrowing_id: int, db: Session = Depends(get_db)):
 
         # Step 2: Mark as returned
         borrowing.is_active = False
-        borrowing.returned_at = db.query(db.func.now()).scalar()
+        borrowing.returned_at = db.query(func.now()).scalar()
         db.commit()
         db.refresh(borrowing)
 
@@ -152,15 +161,11 @@ def return_book(borrowing_id: int, db: Session = Depends(get_db)):
 
         return borrowing
 
+    except HTTPException:
+        raise
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Return failed: {str(e)}")
-
-
-@app.get("/health")
-def health_check():
-    """Health check endpoint"""
-    return {"status": "healthy", "service": "borrowing-service"}
 
 
 if __name__ == "__main__":

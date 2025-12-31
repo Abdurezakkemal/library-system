@@ -34,23 +34,20 @@ def start_consumer():
         print(f"Failed to start consumer: {e}")
 
 
-@app.get("/books", response_model=List[BookSchema])
+@app.get("/health")
+def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "catalog-service"}
+
+
+@app.get("/", response_model=List[BookSchema])
 def get_books(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """Get all books with pagination"""
     books = db.query(Book).offset(skip).limit(limit).all()
     return books
 
 
-@app.get("/books/{book_id}", response_model=BookSchema)
-def get_book(book_id: int, db: Session = Depends(get_db)):
-    """Get a specific book by ID"""
-    book = db.query(Book).filter(Book.id == book_id).first()
-    if not book:
-        raise HTTPException(status_code=404, detail="Book not found")
-    return book
-
-
-@app.get("/books/isbn/{isbn}", response_model=BookSchema)
+@app.get("/isbn/{isbn}", response_model=BookSchema)
 def get_book_by_isbn(isbn: str, db: Session = Depends(get_db)):
     """Get a book by ISBN"""
     book = db.query(Book).filter(Book.isbn == isbn).first()
@@ -59,7 +56,7 @@ def get_book_by_isbn(isbn: str, db: Session = Depends(get_db)):
     return book
 
 
-@app.get("/books/available/{book_id}")
+@app.get("/available/{book_id}")
 def check_book_availability(book_id: int, db: Session = Depends(get_db)):
     """Check if a book is available for borrowing"""
     book = db.query(Book).filter(Book.id == book_id).first()
@@ -68,7 +65,16 @@ def check_book_availability(book_id: int, db: Session = Depends(get_db)):
     return {"available": book.is_available}
 
 
-@app.post("/books", response_model=BookSchema)
+@app.get("/{book_id}", response_model=BookSchema)
+def get_book(book_id: int, db: Session = Depends(get_db)):
+    """Get a specific book by ID"""
+    book = db.query(Book).filter(Book.id == book_id).first()
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return book
+
+
+@app.post("/", response_model=BookSchema)
 def create_book(book: BookCreate, db: Session = Depends(get_db)):
     """Create a new book"""
     # Check if book with this ISBN already exists
@@ -88,7 +94,7 @@ def create_book(book: BookCreate, db: Session = Depends(get_db)):
     return db_book
 
 
-@app.put("/books/{book_id}", response_model=BookSchema)
+@app.put("/{book_id}", response_model=BookSchema)
 def update_book(book_id: int, book_update: BookUpdate, db: Session = Depends(get_db)):
     """Update an existing book"""
     book = db.query(Book).filter(Book.id == book_id).first()
@@ -110,7 +116,7 @@ def update_book(book_id: int, book_update: BookUpdate, db: Session = Depends(get
     return book
 
 
-@app.delete("/books/{book_id}")
+@app.delete("/{book_id}")
 def delete_book(book_id: int, db: Session = Depends(get_db)):
     """Delete a book"""
     book = db.query(Book).filter(Book.id == book_id).first()
@@ -120,12 +126,6 @@ def delete_book(book_id: int, db: Session = Depends(get_db)):
     db.delete(book)
     db.commit()
     return {"message": "Book deleted successfully"}
-
-
-@app.get("/health")
-def health_check():
-    """Health check endpoint"""
-    return {"status": "healthy", "service": "catalog-service"}
 
 
 if __name__ == "__main__":
