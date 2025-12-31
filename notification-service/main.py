@@ -34,7 +34,7 @@ def main():
         try:
             # Connect and start consuming all library events
             mq.connect()
-            mq.consume_events('library.#', handle_library_events)
+            mq.consume_events('book.#', handle_library_events)
 
         except KeyboardInterrupt:
             print("\n🛑 Service interrupted by user")
