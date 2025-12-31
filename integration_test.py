@@ -15,6 +15,8 @@ import requests
 import time
 import json
 import sys
+import uuid
+import random
 
 # Configuration
 GATEWAY_URL = "http://localhost"
@@ -85,8 +87,8 @@ def create_test_data():
 
     # Create users
     users = [
-        {"name": "Alice Johnson", "email": "alice@example.com", "phone": "+1234567890"},
-        {"name": "Bob Smith", "email": "bob@example.com", "phone": "+1234567891"}
+        {"name": f"Alice Johnson {str(uuid.uuid4())[:8]}", "email": f"alice_{str(uuid.uuid4())[:8]}@example.com", "phone": f"+1234567890"},
+        {"name": f"Bob Smith {str(uuid.uuid4())[:8]}", "email": f"bob_{str(uuid.uuid4())[:8]}@example.com", "phone": f"+1234567891"}
     ]
 
     created_users = []
@@ -104,13 +106,13 @@ def create_test_data():
         {
             "title": "Clean Code",
             "author": "Robert C. Martin",
-            "isbn": "978-0132350884",
+            "isbn": f"978-{random.randint(1000000000, 9999999999)}",
             "description": "A handbook of agile software craftsmanship"
         },
         {
             "title": "Design Patterns",
             "author": "Gang of Four",
-            "isbn": "978-0201633610",
+            "isbn": f"978-{random.randint(1000000000, 9999999999)}",
             "description": "Elements of reusable object-oriented software"
         }
     ]
@@ -222,7 +224,7 @@ def test_validation_rules(user, book):
     # Test 1: Try to borrow with invalid user ID
     print("🔍 Testing invalid user ID")
     invalid_borrow = make_request('post', '/api/borrow', {"user_id": 999, "book_id": book['id']}, 400)
-    if invalid_borrow is None:  # Should fail with 400
+    if invalid_borrow is not None:  # Should fail with 400
         print("✅ Correctly rejected invalid user ID")
     else:
         print("❌ Should have rejected invalid user ID")
@@ -231,7 +233,7 @@ def test_validation_rules(user, book):
     # Test 2: Try to borrow with invalid book ID
     print("🔍 Testing invalid book ID")
     invalid_borrow = make_request('post', '/api/borrow', {"user_id": user['id'], "book_id": 999}, 400)
-    if invalid_borrow is None:  # Should fail with 400
+    if invalid_borrow is not None:  # Should fail with 400
         print("✅ Correctly rejected invalid book ID")
     else:
         print("❌ Should have rejected invalid book ID")
@@ -250,7 +252,7 @@ def test_validation_rules(user, book):
 
     # Try to borrow again
     second_borrow = make_request('post', '/api/borrow', borrow_request, 400)
-    if second_borrow is None:  # Should fail with 400
+    if second_borrow is not None:  # Should fail with 400
         print("✅ Correctly prevented double borrowing")
     else:
         print("❌ Should have prevented double borrowing")
