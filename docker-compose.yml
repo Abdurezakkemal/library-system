@@ -1,0 +1,172 @@
+services:
+  # Databases
+  user-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d userdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  catalog-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: catalogdb
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: password
+    volumes:
+      - catalog_db_data:/var/lib/postgresql/data
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d catalogdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  borrowing-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: borrowingdb
+      POSTGRES_USER: borrowing
+      POSTGRES_PASSWORD: password
+    volumes:
+      - borrowing_db_data:/var/lib/postgresql/data
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U borrowing -d borrowingdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Message Queue
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "15672:15672"  # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Services
+  user-service:
+    build: ./user-service
+    environment:
+      DATABASE_URL: postgresql://user:password@user-db:5432/userdb
+    ports:
+      - "8001:8001"
+    depends_on:
+      user-db:
+        condition: service_healthy
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  catalog-service:
+    build: ./catalog-service
+    environment:
+      DATABASE_URL: postgresql://catalog:password@catalog-db:5432/catalogdb
+      RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8002:8002"
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  borrowing-service:
+    build: ./borrowing-service
+    environment:
+      DATABASE_URL: postgresql://borrowing:password@borrowing-db:5432/borrowingdb
+      RABBITMQ_HOST: rabbitmq
+      USER_SERVICE_URL: http://user-service:8001
+      CATALOG_SERVICE_URL: http://catalog-service:8002
+    ports:
+      - "8003:8003"
+    depends_on:
+      borrowing-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+    networks:
+      - library-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  notification-service:
+    build: ./notification-service
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - library-network
+    restart: unless-stopped
+
+  # API Gateway
+  gateway:
+    build: ./gateway
+    ports:
+      - "80:80"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      borrowing-service:
+        condition: service_healthy
+    networks:
+      - library-network
+    restart: unless-stopped
+
+volumes:
+  user_db_data:
+  catalog_db_data:
+  borrowing_db_data:
+  rabbitmq_data:
+
+networks:
+  library-network:
+    driver: bridge
+
