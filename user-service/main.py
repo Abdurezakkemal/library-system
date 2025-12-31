@@ -15,23 +15,20 @@ def on_startup():
     create_tables()
 
 
-@app.get("/users", response_model=List[UserSchema])
+@app.get("/health")
+def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "user-service"}
+
+
+@app.get("/", response_model=List[UserSchema])
 def get_users(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """Get all users with pagination"""
     users = db.query(User).offset(skip).limit(limit).all()
     return users
 
 
-@app.get("/users/{user_id}", response_model=UserSchema)
-def get_user(user_id: int, db: Session = Depends(get_db)):
-    """Get a specific user by ID"""
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
-
-
-@app.get("/users/email/{email}", response_model=UserSchema)
+@app.get("/email/{email}", response_model=UserSchema)
 def get_user_by_email(email: str, db: Session = Depends(get_db)):
     """Get a user by email address"""
     user = db.query(User).filter(User.email == email).first()
@@ -40,7 +37,16 @@ def get_user_by_email(email: str, db: Session = Depends(get_db)):
     return user
 
 
-@app.post("/users", response_model=UserSchema)
+@app.get("/{user_id}", response_model=UserSchema)
+def get_user(user_id: int, db: Session = Depends(get_db)):
+    """Get a specific user by ID"""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@app.post("/", response_model=UserSchema)
 def create_user(user: UserCreate, db: Session = Depends(get_db)):
     """Create a new user"""
     # Check if user with this email already exists
@@ -55,7 +61,7 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
     return db_user
 
 
-@app.put("/users/{user_id}", response_model=UserSchema)
+@app.put("/{user_id}", response_model=UserSchema)
 def update_user(user_id: int, user_update: UserUpdate, db: Session = Depends(get_db)):
     """Update an existing user"""
     user = db.query(User).filter(User.id == user_id).first()
@@ -77,7 +83,7 @@ def update_user(user_id: int, user_update: UserUpdate, db: Session = Depends(get
     return user
 
 
-@app.delete("/users/{user_id}")
+@app.delete("/{user_id}")
 def delete_user(user_id: int, db: Session = Depends(get_db)):
     """Delete a user"""
     user = db.query(User).filter(User.id == user_id).first()
@@ -87,12 +93,6 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
     db.delete(user)
     db.commit()
     return {"message": "User deleted successfully"}
-
-
-@app.get("/health")
-def health_check():
-    """Health check endpoint"""
-    return {"status": "healthy", "service": "user-service"}
 
 
 if __name__ == "__main__":
