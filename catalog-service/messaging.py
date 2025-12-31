@@ -30,21 +30,28 @@ class MessageQueue:
 
     def publish_event(self, routing_key: str, message: dict):
         """Publish an event to the message queue"""
-        if not self.channel:
-            self.connect()
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                if not self.channel or self.connection.is_closed:
+                    self.connect()
 
-        try:
-            self.channel.basic_publish(
-                exchange='library_exchange',
-                routing_key=routing_key,
-                body=json.dumps(message),
-                properties=pika.BasicProperties(
-                    delivery_mode=2,  # make message persistent
+                self.channel.basic_publish(
+                    exchange='library_exchange',
+                    routing_key=routing_key,
+                    body=json.dumps(message),
+                    properties=pika.BasicProperties(
+                        delivery_mode=2,  # make message persistent
+                    )
                 )
-            )
-        except Exception as e:
-            print(f"Failed to publish message: {e}")
-            raise
+                print(f"Published event: {routing_key} with message: {message}")
+                return
+            except Exception as e:
+                print(f"Failed to publish message (attempt {attempt+1}/{max_retries}): {e}")
+                self.channel = None
+                self.connection = None
+                if attempt == max_retries - 1:
+                    raise
 
     def consume_events(self, routing_key: str, callback: Callable):
         """Consume events from the message queue"""
