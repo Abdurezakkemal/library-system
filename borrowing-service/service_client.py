@@ -12,7 +12,7 @@ class ServiceClient:
         """Verify that a user exists by calling user-service"""
         async with httpx.AsyncClient() as client:
             try:
-                response = await client.get(f"{self.user_service_url}/users/{user_id}")
+                response = await client.get(f"{self.user_service_url}/{user_id}")
                 response.raise_for_status()
                 return response.json()
             except httpx.HTTPStatusError as e:
@@ -26,7 +26,7 @@ class ServiceClient:
         """Verify that a book is available by calling catalog-service"""
         async with httpx.AsyncClient() as client:
             try:
-                response = await client.get(f"{self.catalog_service_url}/books/available/{book_id}")
+                response = await client.get(f"{self.catalog_service_url}/available/{book_id}")
                 response.raise_for_status()
                 data = response.json()
                 return data.get("available", False)
